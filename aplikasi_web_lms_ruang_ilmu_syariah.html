@@ -1,0 +1,1461 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ruang Ilmu Syariah — Portal Pembelajaran</title>
+  
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Mammoth.js untuk membaca file .docx secara otomatis di browser -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background-color: #0b1320;
+      color: #f1f5f9;
+    }
+    .arabic-text {
+      font-family: 'Amiri', serif;
+      direction: rtl;
+      text-align: right;
+      font-size: 1.55rem;
+      line-height: 2.6;
+      color: #f8fafc;
+    }
+    .arabic-title {
+      font-family: 'Amiri', serif;
+      line-height: 1.9;
+    }
+    /* Gaya khusus untuk dokumen materi hasil ekstrak .docx */
+    .doc-content p {
+      margin-bottom: 0.85rem;
+      line-height: 1.85;
+    }
+    .doc-content h1, .doc-content h2, .doc-content h3, .doc-content strong {
+      color: #fbbf24;
+    }
+    .doc-arabic-block {
+      font-family: 'Amiri', serif;
+      direction: rtl;
+      text-align: right;
+      font-size: 1.5rem;
+      line-height: 2.6;
+      background-color: #0b1320;
+      border-right: 4px solid #f59e0b;
+      padding: 1rem 1.25rem;
+      border-radius: 0.75rem;
+      margin: 0.75rem 0;
+      color: #ffffff;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0f1c2e; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 99px; }
+  </style>
+</head>
+<body class="antialiased min-h-screen flex flex-col selection:bg-amber-500 selection:text-slate-950">
+
+  <!-- KONFIGURASI BACKEND -->
+  <script>
+    const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbz8W2MrV6B_Qz3m0Rzv3lTNKOzuEoDeuA43j2yzhe1x__zA9YkuAmhfL-MrwMigveId/exec";
+    function getGasUrl() {
+      return localStorage.getItem('ris_gas_url') || DEFAULT_GAS_URL;
+    }
+  </script>
+
+  <!-- NAVBAR UTAMA -->
+  <header class="bg-[#0f1c2e]/95 backdrop-blur-md border-b border-slate-800 sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 py-3.5 flex items-center justify-between">
+      <div onclick="backToHome()" class="flex items-center gap-3.5 cursor-pointer group">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-[#162740] to-[#0b1320] border border-amber-500/50 flex items-center justify-center shadow-inner group-hover:border-amber-400 transition">
+          <svg class="w-6 h-6 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+            <path d="M12 3L3 9v11h18V9l-9-6z"/>
+            <path d="M12 3v17M3 13h18M7.5 6v14M16.5 6v14"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="font-bold text-base sm:text-lg tracking-tight text-amber-400 leading-tight">Ruang Ilmu Syariah</h1>
+        </div>
+      </div>
+
+      <div id="navUserArea" class="hidden flex items-center gap-2.5 sm:gap-3">
+        <span id="navUserName" class="hidden sm:inline-block text-xs font-medium bg-slate-800/90 text-amber-200 px-3 py-1.5 rounded-full border border-slate-700"></span>
+        <button onclick="logout()" class="text-xs bg-rose-950/80 hover:bg-rose-900 text-rose-200 border border-rose-800/60 px-3 py-1.5 rounded-lg font-semibold transition">
+          Keluar
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- LOADING OVERLAY -->
+  <div id="loadingOverlay" class="fixed inset-0 bg-slate-950/75 backdrop-blur-xs z-50 hidden flex items-center justify-center">
+    <div class="bg-[#132238] border border-slate-700 px-6 py-5 rounded-2xl shadow-2xl flex flex-col items-center gap-3">
+      <div class="w-9 h-9 border-4 border-amber-400 border-t-transparent rounded-full animate-spin"></div>
+      <p id="loadingText" class="text-sm font-medium text-slate-200">Memuat data akademik...</p>
+    </div>
+  </div>
+
+  <!-- MODAL NOTIFIKASI -->
+  <div id="toastModal" class="fixed bottom-5 right-5 z-50 hidden max-w-sm bg-[#162740] border border-amber-500/40 text-slate-100 px-4 py-3.5 rounded-xl shadow-2xl flex items-center gap-3">
+    <span class="text-amber-400 text-lg">✦</span>
+    <p id="toastMessage" class="text-xs sm:text-sm font-medium"></p>
+  </div>
+
+  <!-- MAIN CONTAINER -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-6 sm:py-8">
+
+    <!-- 1. HALAMAN LOGIN -->
+    <section id="viewLogin" class="max-w-md mx-auto mt-6 sm:mt-10 bg-[#111e32] p-6 sm:p-8 rounded-2xl shadow-xl border border-slate-800">
+      <div class="text-center mb-6">
+        <span class="inline-block px-3 py-1 bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-semibold rounded-full mb-3">
+          Portal Akademik Santri & Pengajar
+        </span>
+        <h2 class="text-xl font-bold text-white">Masuk ke Ruang Ilmu Syariah</h2>
+        <p class="text-xs sm:text-sm text-slate-400 mt-1">Gunakan akun peserta atau administrator untuk mengakses kelas.</p>
+      </div>
+
+      <form onsubmit="handleLoginSubmit(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1.5">Username</label>
+          <input type="text" id="loginUsername" required placeholder="Masukkan username"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-[#0b1320] border border-slate-700 text-white focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1.5">Password</label>
+          <input type="password" id="loginPassword" required placeholder="Masukkan password"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-[#0b1320] border border-slate-700 text-white focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none text-sm" />
+        </div>
+        <p id="loginError" class="text-xs text-rose-400 font-medium hidden"></p>
+        <button type="submit"
+          class="w-full bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-bold py-2.5 rounded-xl shadow-md transition">
+          Masuk Sekarang
+        </button>
+      </form>
+
+      <!-- Pengaturan Koneksi Server & Mode Demo -->
+      <div class="mt-5 pt-4 border-t border-slate-800/80 space-y-3">
+        <details class="text-left bg-[#0b1320] p-3 rounded-xl border border-slate-800">
+          <summary class="text-xs font-semibold text-amber-400 cursor-pointer select-none">
+            ⚙️ Pengaturan URL Server (Google Apps Script)
+          </summary>
+          <div class="mt-2.5 space-y-2">
+            <p class="text-[11px] text-slate-400">Tempel URL Web App (berakhiran <code class="text-amber-300">/exec</code>) di bawah ini:</p>
+            <input type="url" id="inputGasUrl" placeholder="https://script.google.com/macros/s/.../exec"
+              class="w-full px-3 py-2 rounded-lg bg-[#111e32] border border-slate-700 text-xs text-white" />
+            <button type="button" onclick="saveGasUrlSetting()" class="w-full py-1.5 rounded-lg bg-amber-500 text-slate-950 font-bold text-xs">
+              Simpan URL Server
+            </button>
+          </div>
+        </details>
+
+        <div class="text-center space-y-2">
+          <p class="text-[11px] text-slate-400">Atau uji coba langsung seluruh fitur tanpa database:</p>
+          <div class="flex gap-2 justify-center">
+            <button type="button" onclick="enterDemoMode('peserta')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 text-xs font-semibold transition">
+              Demo Peserta
+            </button>
+            <button type="button" onclick="enterDemoMode('admin')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 text-xs font-semibold transition">
+              Demo Admin
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. KATALOG PROGRAM PEMBELAJARAN -->
+    <section id="viewCatalog" class="hidden space-y-6">
+      <div class="bg-gradient-to-r from-[#132238] to-[#0f1c2e] p-6 rounded-2xl border border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-lg sm:text-xl font-bold text-white">Ahlan wa Sahlan, <span id="catalogUserName" class="text-amber-400"></span></h2>
+          <p class="text-xs sm:text-sm text-slate-400 mt-1">Pilih bidang ilmu syariah dan kitab yang ingin Anda pelajari secara sistematis.</p>
+        </div>
+        <div class="flex flex-wrap gap-2" id="categoryFilterBar">
+          <button onclick="filterPrograms('Semua')" class="cat-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 text-slate-950">Semua</button>
+          <button onclick="filterPrograms('Bahasa Arab')" class="cat-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700">Bahasa Arab</button>
+          <button onclick="filterPrograms('Fikih')" class="cat-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700">Fikih</button>
+          <button onclick="filterPrograms('Aqidah')" class="cat-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700">Aqidah</button>
+          <button onclick="filterPrograms('Hadits')" class="cat-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700">Hadits</button>
+        </div>
+      </div>
+
+      <div id="programGrid" class="grid grid-cols-1 md:grid-cols-2 gap-5"></div>
+    </section>
+
+    <!-- 3. RUANG PROGRAM -->
+    <section id="viewProgramBoard" class="hidden space-y-6">
+      <button onclick="showView('viewCatalog')" class="text-xs sm:text-sm font-semibold text-amber-400 hover:underline flex items-center gap-1.5">
+        ← Kembali ke Katalog Bidang Ilmu
+      </button>
+
+      <div class="bg-gradient-to-br from-[#162740] via-[#111e32] to-[#0b1320] p-6 rounded-2xl border border-amber-500/25 shadow-lg space-y-5">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <span id="boardCategoryBadge" class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-md bg-amber-500/15 text-amber-300 border border-amber-500/30"></span>
+            <h2 id="boardProgramTitle" class="text-xl sm:text-2xl font-bold text-white mt-2"></h2>
+            <p id="boardProgramDesc" class="text-xs sm:text-sm text-slate-400 mt-1 max-w-2xl"></p>
+          </div>
+          <div id="boardCertAction" class="shrink-0"></div>
+        </div>
+
+        <div class="flex flex-wrap gap-2 pt-3 border-t border-slate-800">
+          <button onclick="switchBoardTab('materi')" id="tabBtnMateri" class="board-tab px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-amber-500 text-slate-950 transition">
+            📚 Daftar Pelajaran
+          </button>
+          <button onclick="switchBoardTab('forum')" id="tabBtnForum" class="board-tab px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800/80 text-slate-300 hover:bg-slate-800 transition">
+            💬 Pertanyaan Ilmiah
+          </button>
+          <button onclick="switchBoardTab('catatan')" id="tabBtnCatatan" class="board-tab px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800/80 text-slate-300 hover:bg-slate-800 transition">
+            📝 Catatan Pribadi
+          </button>
+          <button onclick="switchBoardTab('ujian')" id="tabBtnUjian" class="board-tab px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800/80 text-slate-300 hover:bg-slate-800 transition">
+            🎓 Ujian Akhir & Sertifikat
+          </button>
+        </div>
+      </div>
+
+      <div id="boardSubMateri" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+
+      <div id="boardSubForum" class="hidden space-y-5">
+        <div class="bg-[#111e32] p-5 rounded-2xl border border-slate-800 space-y-3">
+          <h3 class="text-sm font-bold text-amber-400">Ajukan Pertanyaan Seputar Materi</h3>
+          <form onsubmit="submitForumQuestion(event)" class="space-y-3">
+            <input type="text" id="forumBabInput" required placeholder="Judul Pelajaran / Bab yang ditanyakan..."
+              class="w-full px-3.5 py-2 rounded-xl bg-[#0b1320] border border-slate-700 text-sm text-white" />
+            <textarea id="forumQuestionInput" rows="2" required placeholder="Tulis pertanyaan ilmiah Anda di sini..."
+              class="w-full px-3.5 py-2 rounded-xl bg-[#0b1320] border border-slate-700 text-sm text-white"></textarea>
+            <button type="submit" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-5 py-2 rounded-xl text-xs">
+              Kirim Pertanyaan
+            </button>
+          </form>
+        </div>
+        <div id="forumListContainer" class="space-y-3"></div>
+      </div>
+
+      <div id="boardSubCatatan" class="hidden bg-[#111e32] p-6 rounded-2xl border border-slate-800 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-base font-bold text-amber-400">Fawaid & Catatan Belajar Pribadi</h3>
+          <button onclick="savePersonalNote()" class="bg-amber-500 text-slate-950 font-bold px-4 py-1.5 rounded-lg text-xs">Simpan Catatan</button>
+        </div>
+        <p class="text-xs text-slate-400">Catatan ini tersimpan otomatis untuk membantu muraja'ah Anda sebelum ujian akhir.</p>
+        <textarea id="personalNoteArea" rows="8" placeholder="Tulis ringkasan kaidah, faedah hadits, atau poin penting fikih di sini..."
+          class="w-full p-4 rounded-xl bg-[#0b1320] border border-slate-700 text-sm text-slate-200 leading-relaxed"></textarea>
+      </div>
+
+      <div id="boardSubUjian" class="hidden bg-[#111e32] p-6 rounded-2xl border border-slate-800 space-y-4">
+        <h3 class="text-lg font-bold text-white">Evaluasi Akhir Program</h3>
+        <p id="finalExamStatusText" class="text-sm text-slate-300"></p>
+        <div id="finalExamButtonWrapper"></div>
+      </div>
+    </section>
+
+    <!-- 4. RUANG BELAJAR MATERI -->
+    <section id="viewLesson" class="hidden space-y-5">
+      <button onclick="showView('viewProgramBoard')" class="text-xs sm:text-sm font-semibold text-amber-400 hover:underline flex items-center gap-1.5">
+        ← Kembali ke Daftar Pelajaran
+      </button>
+
+      <div class="bg-[#111e32] p-5 sm:p-8 rounded-2xl border border-slate-800 shadow-xl space-y-6">
+        <div class="border-b border-slate-800 pb-4">
+          <span id="lessonBabBadge" class="text-xs font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30 px-2.5 py-1 rounded-md"></span>
+          <h2 id="lessonTitle" class="text-xl sm:text-2xl font-bold text-white mt-2.5 arabic-title"></h2>
+        </div>
+
+        <div id="lessonVideoWrapper" class="hidden space-y-2">
+          <p class="text-xs font-semibold text-amber-300">🎬 Video Penjelasan Materi:</p>
+          <div class="aspect-video w-full rounded-xl overflow-hidden border border-slate-700 bg-black">
+            <iframe id="lessonYoutubeFrame" class="w-full h-full" src="" frameborder="0" allowfullscreen></iframe>
+          </div>
+        </div>
+
+        <div id="lessonAudioWrapper" class="hidden bg-[#0b1320] p-4 rounded-xl border border-slate-800">
+          <p class="text-xs font-semibold text-amber-300 mb-2">🎧 Audio Penjelasan / Bacaan Matan:</p>
+          <audio id="lessonAudioPlayer" controls class="w-full h-10"></audio>
+        </div>
+
+        <div id="lessonArabicWrapper" class="hidden bg-[#0b1320] p-5 sm:p-6 rounded-xl border border-slate-800/90">
+          <p id="lessonArabicText" class="arabic-text whitespace-pre-line"></p>
+        </div>
+
+        <div class="space-y-2">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400">Uraian Materi & Penjelasan</h4>
+          <div id="lessonTranslation" class="doc-content text-sm sm:text-base text-slate-200 leading-relaxed"></div>
+        </div>
+
+        <div class="pt-4 border-t border-slate-800 flex justify-end">
+          <button id="btnGoToQuiz" class="bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-bold px-6 py-2.5 rounded-xl text-sm shadow-md transition">
+            Kerjakan Kuis Pelajaran Ini →
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. HALAMAN KUIS & UJIAN AKHIR -->
+    <section id="viewQuiz" class="hidden space-y-5">
+      <button onclick="showView('viewProgramBoard')" class="text-xs sm:text-sm font-semibold text-amber-400 hover:underline">
+        ← Batal & Kembali
+      </button>
+
+      <div class="bg-[#111e32] p-6 sm:p-8 rounded-2xl border border-slate-800 shadow-xl space-y-6">
+        <div class="border-b border-slate-800 pb-4">
+          <h2 id="quizHeaderTitle" class="text-xl font-bold text-white"></h2>
+          <p id="quizHeaderSub" class="text-xs sm:text-sm text-slate-400 mt-1"></p>
+        </div>
+
+        <form id="quizForm" onsubmit="submitQuizAnswers(event)" class="space-y-6">
+          <div id="quizQuestionsContainer" class="space-y-5"></div>
+          <button type="submit" class="w-full sm:w-auto bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-8 py-3 rounded-xl text-sm shadow-md transition">
+            Kirim Jawaban Evaluasi
+          </button>
+        </form>
+
+        <div id="quizResultBox" class="hidden p-6 rounded-xl border space-y-3"></div>
+      </div>
+    </section>
+
+    <!-- 6. DASHBOARD ADMIN LENGKAP -->
+    <section id="viewAdmin" class="hidden space-y-6">
+      <div class="bg-[#111e32] p-4 rounded-2xl border border-slate-800 flex flex-wrap gap-2">
+        <button onclick="switchAdminTab('program')" class="admin-tab px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-amber-500 text-slate-950">1. Program / Kitab</button>
+        <button onclick="switchAdminTab('materi')" class="admin-tab px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 text-slate-300">2. Materi & Upload Audio</button>
+        <button onclick="switchAdminTab('soal')" class="admin-tab px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 text-slate-300">3. Soal Kuis & Ujian</button>
+        <button onclick="switchAdminTab('peserta')" class="admin-tab px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 text-slate-300">4. Akun Peserta</button>
+        <button onclick="switchAdminTab('forum')" class="admin-tab px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 text-slate-300">5. Jawab Pertanyaan</button>
+        <button onclick="switchAdminTab('rekap')" class="admin-tab px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 text-slate-300">6. Rekap Sertifikat</button>
+      </div>
+
+      <!-- Tab Admin 1: Tambah Program -->
+      <div id="adminTabProgram" class="bg-[#111e32] p-6 rounded-2xl border border-slate-800 space-y-4">
+        <h3 class="text-base font-bold text-amber-400">Tambah Program / Bidang Ilmu Baru</h3>
+        <form onsubmit="adminSubmitProgram(event)" class="space-y-4 max-w-xl">
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Kategori Bidang Ilmu</label>
+            <select id="admProgKategori" class="w-full px-3.5 py-2.5 rounded-xl bg-[#0b1320] border border-slate-700 text-sm text-white">
+              <option value="Bahasa Arab">Bahasa Arab</option>
+              <option value="Fikih">Fikih</option>
+              <option value="Aqidah">Aqidah</option>
+              <option value="Hadits">Hadits</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Nama Program / Kitab</label>
+            <input type="text" id="admProgJudul" required placeholder="Contoh: Kitab Durusul Lughah Al-Arabiyah Jilid II" class="w-full px-3.5 py-2.5 rounded-xl bg-[#0b1320] border border-slate-700 text-sm text-white" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Deskripsi Singkat</label>
+            <textarea id="admProgDesk" rows="2" required class="w-full px-3.5 py-2.5 rounded-xl bg-[#0b1320] border border-slate-700 text-sm text-white"></textarea>
+          </div>
+          <button type="submit" class="bg-amber-500 text-slate-950 font-bold px-6 py-2.5 rounded-xl text-sm">Simpan Program</button>
+        </form>
+      </div>
+      <!-- Tab Admin 2: Tambah Materi + Upload Word (.docx) & Audio -->
+      <div id="adminTabMateri" class="hidden bg-[#111e32] p-6 rounded-2xl border border-slate-800 space-y-4">
+        <h3 class="text-base font-bold text-amber-400">Tambah Materi Pelajaran (Upload File Word .docx / Audio MP3)</h3>
+        <form onsubmit="adminSubmitMateri(event)" class="space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Pilih Program</label>
+              <select id="admMatProgram" class="prog-select w-full px-3 py-2.5 rounded-xl bg-[#0b1320] border border-slate-700 text-sm text-white"></select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Nomor Bab</label>
+              <input type="number" id="admBab" required min="1" value="1" class="w-full px-3 py-2.5 rounded-xl bg-[#0b1320] border border-slate-700 text-sm text-white" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Judul Pelajaran</label>
+              <input type="text" id="admJudul" required placeholder="Contoh: Pengertian Fa'il" class="w-full px-3 py-2.5 rounded-xl bg-[#0b1320] border border-slate-700 text-sm text-white" />
+            </div>
+          </div>
+
+          <!-- Upload File Word (.docx) Otomatis -->
+          <div class="bg-[#0b1320] p-4 rounded-xl border border-amber-500/30 space-y-2">
+            <label class="block text-xs font-bold text-amber-400">📄 Upload File Materi Word (.docx) — Otomatis Terformat</label>
+            <input type="file" id="admDocxFile" accept=".docx" onchange="handleDocxUpload(event)"
+              class="w-full text-xs text-slate-300 file:mr-3 file:py-2 file:px-3.5 file:rounded-lg file:border-0 file:bg-amber-500 file:text-slate-950 file:font-bold cursor-pointer" />
+            <p class="text-[11px] text-slate-400">Unggah file <code>.docx</code> seperti format <em>Upload Fail.docx</em>. Seluruh teks Arab berharakat dan penjelasan akan otomatis terisi di bawah.</p>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-[#0b1320] p-4 rounded-xl border border-slate-800">
+            <div>
+              <label class="block text-xs font-semibold text-amber-300 mb-1">Link Video YouTube (Opsional)</label>
+              <input type="url" id="admYoutube" placeholder="https://www.youtube.com/watch?v=..." class="w-full px-3 py-2 rounded-xl bg-[#111e32] border border-slate-700 text-sm text-white" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-amber-300 mb-1">Upload File Audio MP3 Langsung (Opsional)</label>
+              <input type="file" id="admAudioFile" accept="audio/*" class="w-full text-xs text-slate-300 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-amber-500 file:text-slate-950 file:font-bold" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Teks Arab Utama / Matan Khusus (Opsional)</label>
+            <textarea id="admArab" rows="2" dir="rtl" class="w-full px-3.5 py-2.5 rounded-xl bg-[#0b1320] border border-slate-700 arabic-text text-lg"></textarea>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Isi Materi Lengkap (Otomatis terisi dari .docx atau ketik manual)</label>
+            <textarea id="admTerjemah" rows="6" required class="w-full px-3.5 py-2.5 rounded-xl bg-[#0b1320] border border-slate-700 text-sm text-white font-mono"></textarea>
+          </div>
+          <button type="submit" class="bg-amber-500 text-slate-950 font-bold px-6 py-2.5 rounded-xl text-sm">Simpan & Publikasikan Materi</button>
+        </form>
+      </div>
+
+      <!-- Tab Admin 3: Import Massal & Tambah Soal (Acak Otomatis) -->
+      <div id="adminTabSoal" class="hidden bg-[#111e32] p-6 rounded-2xl border border-slate-800 space-y-6">
+        <div>
+          <h3 class="text-base font-bold text-amber-400">Import Massal Soal dari Excel / Google Sheets (Otomatis Diacak Sistem)</h3>
+          <p class="text-xs text-slate-400 mt-1">Salin langsung baris dari tabel Excel/Sheets Anda (format kolom: <code class="text-amber-300">No | Tipe Soal | Pertanyaan | Pilihan A | Pilihan B | Pilihan C | Pilihan D | Pilihan E | Jawaban Benar</code>) lalu tempel di kotak bawah.</p>
+        </div>
+
+        <form onsubmit="adminSubmitBulkSoal(event)" class="space-y-4 bg-[#0b1320] p-5 rounded-xl border border-amber-500/30">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Pilih Program</label>
+              <select id="admBulkProgram" class="prog-select w-full px-3 py-2.5 rounded-xl bg-[#111e32] border border-slate-700 text-sm text-white"></select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Jenis Evaluasi</label>
+              <select id="admBulkTipe" class="w-full px-3 py-2.5 rounded-xl bg-[#111e32] border border-slate-700 text-sm text-white">
+                <option value="KUIS">Kuis Pelajaran (Per Bab)</option>
+                <option value="UJIAN">Ujian Akhir Program (Syarat Sertifikat)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Nomor Bab (Isi 0 jika Ujian Akhir)</label>
+              <input type="number" id="admBulkBab" value="1" min="0" required class="w-full px-3 py-2.5 rounded-xl bg-[#111e32] border border-slate-700 text-sm text-white" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-amber-300 mb-1">Tempel Data Tabel Soal dari Excel / Google Sheets (atau Upload .CSV):</label>
+            <input type="file" accept=".csv,.tsv,.txt" onchange="handleCsvSoalUpload(event)" class="mb-2 block text-xs text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-slate-700 file:text-amber-300 file:font-semibold" />
+            <textarea id="admBulkText" rows="6" required placeholder="Contoh:&#10;1	PG	Wazan yang digunakan untuk membentuk fi'il ta'ajjub adalah...	مَا أَفْعَلَهُ	مَا فَاعَلَهُ	مَا مَفْعُولَهُ	مَا يَفْعَلُهُ	مَا فَعَلَهُ	A"
+              class="w-full p-3.5 rounded-xl bg-[#111e32] border border-slate-700 text-xs text-white font-mono whitespace-pre"></textarea>
+          </div>
+          <button type="submit" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-6 py-2.5 rounded-xl text-sm">
+            Import Semua Soal Sekarang
+          </button>
+        </form>
+      </div>
+
+      <!-- Tab Admin 4: Tambah Peserta -->
+      <div id="adminTabPeserta" class="hidden bg-[#111e32] p-6 rounded-2xl border border-slate-800 space-y-4">
+        <h3 class="text-base font-bold text-amber-400">Daftarkan Akun Santri / Pengajar</h3>
+        <form onsubmit="adminSubmitUser(event)" class="space-y-4 max-w-md">
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Nama Lengkap & Gelar (Tercetak di Sertifikat)</label>
+            <input type="text" id="admUserNama" required placeholder="Contoh: Septian Andriana, S.Pd., Gr." class="w-full px-3.5 py-2.5 rounded-xl bg-[#0b1320] border border-slate-700 text-sm text-white" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Username Login</label>
+            <input type="text" id="admUserUsername" required class="w-full px-3.5 py-2.5 rounded-xl bg-[#0b1320] border border-slate-700 text-sm text-white" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Password</label>
+            <input type="text" id="admUserPass" required class="w-full px-3.5 py-2.5 rounded-xl bg-[#0b1320] border border-slate-700 text-sm text-white" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Role</label>
+            <select id="admUserRole" class="w-full px-3.5 py-2.5 rounded-xl bg-[#0b1320] border border-slate-700 text-sm text-white">
+              <option value="peserta">Peserta</option>
+              <option value="admin">Admin / Pengajar</option>
+            </select>
+          </div>
+          <button type="submit" class="bg-amber-500 text-slate-950 font-bold px-6 py-2.5 rounded-xl text-sm">Simpan Akun</button>
+        </form>
+      </div>
+
+      <!-- Tab Admin 5: Jawab Pertanyaan Ilmiah -->
+      <div id="adminTabForum" class="hidden bg-[#111e32] p-6 rounded-2xl border border-slate-800 space-y-4">
+        <h3 class="text-base font-bold text-amber-400">Pertanyaan Ilmiah dari Peserta</h3>
+        <div id="adminForumList" class="space-y-4"></div>
+      </div>
+
+      <!-- Tab Admin 6: Rekap Sertifikat -->
+      <div id="adminTabRekap" class="hidden bg-[#111e32] p-6 rounded-2xl border border-slate-800 overflow-x-auto">
+        <h3 class="text-base font-bold text-amber-400 mb-4">Rekap Nilai & Penerbitan Sertifikat</h3>
+        <table class="w-full text-left border-collapse text-xs sm:text-sm">
+          <thead>
+            <tr class="border-b border-slate-800 bg-[#0b1320] text-slate-400">
+              <th class="p-3">Nama Peserta</th>
+              <th class="p-3">Program</th>
+              <th class="p-3">Nilai & Predikat</th>
+              <th class="p-3">Nomor Sertifikat</th>
+              <th class="p-3">Sertifikat PDF</th>
+            </tr>
+          </thead>
+          <tbody id="adminRekapTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    let currentUser = null;
+    let appData = null;
+    let selectedProgram = null;
+    let isDemoMode = false;
+    let activeExam = { tipe: '', bab: 0, soalList: [] };
+
+    function showToast(msg) {
+      const modal = document.getElementById('toastModal');
+      document.getElementById('toastMessage').textContent = msg;
+      modal.classList.remove('hidden');
+      setTimeout(() => modal.classList.add('hidden'), 4000);
+    }
+
+    function setLoading(show, text = "Memuat data...") {
+      document.getElementById('loadingText').textContent = text;
+      document.getElementById('loadingOverlay').classList.toggle('hidden', !show);
+    }
+
+    function showView(viewId) {
+      ['viewLogin', 'viewCatalog', 'viewProgramBoard', 'viewLesson', 'viewQuiz', 'viewAdmin'].forEach(id => {
+        document.getElementById(id).classList.add('hidden');
+      });
+      document.getElementById(viewId).classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function backToHome() {
+      if (!currentUser) return;
+      if (currentUser.role === 'admin') showView('viewAdmin');
+      else showView('viewCatalog');
+    }
+
+    function saveGasUrlSetting() {
+      const val = document.getElementById('inputGasUrl').value.trim();
+      if (!val || !val.startsWith('https://')) {
+        showToast("Masukkan URL Web App Google Apps Script yang valid (diawali https://).");
+        return;
+      }
+      localStorage.setItem('ris_gas_url', val);
+      showToast("URL Server berhasil disimpan! Silakan login.");
+    }
+
+    async function callAPI(payload) {
+      if (isDemoMode) {
+        return handleMockDemoAPI(payload);
+      }
+      const url = getGasUrl();
+      if (!url || url.includes("TEMPEL_URL")) {
+        throw new Error("URL_NOT_SET");
+      }
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+      return await res.json();
+    }
+
+    function handleMockDemoAPI(req) {
+      return new Promise(resolve => {
+        setTimeout(() => {
+          const action = req.action;
+          if (action === 'getAllData') {
+            resolve(appData);
+          } else if (action === 'adminSaveProgram') {
+            const newId = 'PROG-' + (appData.programs.length + 1);
+            appData.programs.push({ id: newId, kategori: req.kategori, judul: req.judul, deskripsi: req.deskripsi, status: 'Aktif' });
+            resolve({ status: 'success' });
+          } else if (action === 'adminSaveMateri') {
+          } else if (action === 'adminSaveSoalBulk') {
+            req.soalList.forEach(s => {
+              appData.soal.push({
+                idProgram: req.idProgram,
+                tipe: req.tipe,
+                bab: Number(req.bab || 0),
+                pertanyaan: s.pertanyaan,
+                opsi: { A: s.opsiA, B: s.opsiB, C: s.opsiC, D: s.opsiD, E: s.opsiE || '' },
+                jawaban: s.jawaban
+              });
+            });
+            resolve({ status: 'success', count: req.soalList.length });
+          } else if (action === 'adminSaveSoal') {
+            appData.soal.push({
+              idProgram: req.idProgram,
+              tipe: req.tipe,
+              bab: Number(req.bab || 0),
+              pertanyaan: req.pertanyaan,
+              opsi: { A: req.opsiA, B: req.opsiB, C: req.opsiC, D: req.opsiD, E: req.opsiE || '' },
+              jawaban: req.jawaban
+            });
+            resolve({ status: 'success' });
+          } else if (action === 'adminSaveUser') {
+            resolve({ status: 'success' });
+          } else if (action === 'askQuestion') {
+            appData.forum.unshift({
+              id: 'Q-' + Date.now(),
+              idProgram: req.idProgram,
+              babJudul: req.babJudul,
+              penanya: req.penanya,
+              pertanyaan: req.pertanyaan,
+              penjawab: '',
+              jawaban: '',
+              waktu: 'Baru saja'
+            });
+            resolve({ status: 'success' });
+          } else if (action === 'answerQuestion') {
+            const q = appData.forum.find(item => item.id === req.id);
+            if (q) { q.penjawab = req.penjawab; q.jawaban = req.jawaban; }
+            resolve({ status: 'success' });
+          } else if (action === 'submitQuiz') {
+            const lulus = req.skor >= appData.config.kkmKuis;
+            if (!appData.progressMap[req.idProgram]) {
+              appData.progressMap[req.idProgram] = { progresBab: 1, skorKuis: {}, skorUjianAkhir: null, predikat: '', nomorSertifikat: '', linkPdf: '' };
+            }
+            const p = appData.progressMap[req.idProgram];
+            p.skorKuis[req.bab] = Math.max(p.skorKuis[req.bab] || 0, req.skor);
+            if (lulus && req.bab >= p.progresBab) p.progresBab = Number(req.bab) + 1;
+            resolve({ status: 'success', lulus, skor: req.skor });
+          } else if (action === 'submitFinalExam') {
+            const lulus = req.skor >= appData.config.kkmUjian;
+            const predikat = req.skor >= 90 ? 'Mumtaz' : (req.skor >= 80 ? 'Jayyid Jiddan' : 'Jayyid');
+            if (!appData.progressMap[req.idProgram]) {
+              appData.progressMap[req.idProgram] = { progresBab: 99, skorKuis: {}, skorUjianAkhir: null, predikat: '', nomorSertifikat: '', linkPdf: '' };
+            }
+            const p = appData.progressMap[req.idProgram];
+            p.skorUjianAkhir = req.skor;
+            if (lulus) {
+              p.predikat = predikat;
+              p.nomorSertifikat = '001/RIS/XII/2026';
+              p.linkPdf = '#demo-sertifikat';
+            }
+            resolve({ status: 'success', lulus, skor: req.skor, predikat, nomorSertifikat: '001/RIS/XII/2026', linkPdf: lulus ? '#demo-sertifikat' : '' });
+          } else {
+            resolve({ status: 'success' });
+          }
+        }, 300);
+      });
+    }
+
+    function enterDemoMode(role) {
+      isDemoMode = true;
+      currentUser = role === 'admin'
+        ? { username: 'admin', nama: 'Muhamad Rosyid Ridho, Lc., M.Pd., Gr.', role: 'admin' }
+        : { username: 'peserta1', nama: 'Septian Andriana, S.Pd., Gr.', role: 'peserta' };
+
+      appData = {
+        config: { kkmKuis: 70, kkmUjian: 75 },
+        programs: [
+          { id: 'PROG-1', kategori: 'Bahasa Arab', judul: 'Durusul Lughah Al-Arabiyah Jilid II', deskripsi: 'Program pembelajaran bahasa Arab sistematis tingkat menengah dengan penguatan kaidah Nahwu dan Sharaf.', status: 'Aktif' },
+          { id: 'PROG-2', kategori: 'Fikih', judul: 'Fikih Ibadah Praktis (Madzhab Syafi’i)', deskripsi: 'Kajian sistematis seputar thaharah, shalat, zakat, dan puasa berdasarkan matan kitab muktamad.', status: 'Aktif' },
+          { id: 'PROG-3', kategori: 'Aqidah', judul: 'Syarah Ushul Tsalatsah', deskripsi: 'Pembahasan pokok-pokok aqidah Islam: mengenal Allah, Rasulullah, dan agama Islam beserta dalilnya.', status: 'Aktif' },
+          { id: 'PROG-4', kategori: 'Hadits', judul: 'Al-Arba’un An-Nawawiyah', deskripsi: 'Hafalan dan pemahaman 42 hadits inti ajaran Islam disertai penjelasan kosakata dan faedah hukum.', status: 'Aktif' }
+        ],
+        materi: [
+          {
+            idProgram: 'PROG-1',
+            bab: 1,
+            judul: 'الْكَلَامُ وَأَقْسَامُهُ (Kalam dan Pembagiannya)',
+            teksArab: 'اَلْكَلَامُ هُوَ اللَّفْظُ الْمُرَكَّبُ الْمُفِيدُ بِالْوَضْعِ، وَأَقْسَامُهُ ثَلَاثَةٌ: اسْمٌ، وَفِعْلٌ، وَحَرْفٌ جَاءَ لِمَعْنًى.',
+            terjemahan: 'Kalam adalah lafazh yang tersusun, berfaedah (memberikan pemahaman sempurna), dan disengaja dengan bahasa Arab. Pembagiannya ada tiga: Isim, Fi’il, dan Huruf yang memiliki makna.',
+            audioUrl: '',
+            youtubeUrl: ''
+          }
+        ],
+        soal: [
+          { idProgram: 'PROG-1', tipe: 'KUIS', bab: 1, pertanyaan: 'Berapakah pembagian Kalam menurut ilmu Nahwu?', opsi: { A: 'Dua', B: 'Tiga', C: 'Empat', D: 'Lima' }, jawaban: 'B' },
+          { idProgram: 'PROG-1', tipe: 'UJIAN', bab: 0, pertanyaan: 'Lafazh yang menunjukkan makna mandiri tanpa terikat waktu disebut...', opsi: { A: 'Fi’il', B: 'Huruf', C: 'Isim', D: 'Kalam' }, jawaban: 'C' }
+        ],
+        progressMap: {
+          'PROG-1': { progresBab: 1, skorKuis: {}, skorUjianAkhir: null, predikat: '', nomorSertifikat: '', linkPdf: '' }
+        },
+        forum: [
+          { id: 'Q-1', idProgram: 'PROG-1', babJudul: 'Bab 1: Kalam', penanya: 'Ahmad Fauzi', pertanyaan: 'Apa perbedaan utama antara Isim dan Fi’il dari sisi waktu?', penjawab: 'Muhamad Rosyid Ridho, Lc.', jawaban: 'Isim tidak terikat waktu (lampau/sekarang/akan datang), sedangkan Fi’il selalu terikat dengan salah satu dari tiga waktu tersebut.', waktu: 'Hari ini' }
+        ],
+        rekapAdmin: [
+          { username: 'peserta1', nama: 'Septian Andriana, S.Pd., Gr.', idProgram: 'PROG-1', progresBab: 99, skorUjian: 94, predikat: 'Mumtaz', nomorSertifikat: '13.08/RIS/XII/2026', linkPdf: '#' }
+        ]
+      };
+
+      document.getElementById('navUserArea').classList.remove('hidden');
+      document.getElementById('navUserName').textContent = currentUser.nama + ' (Demo)';
+      if (role === 'admin') {
+        renderAdminDashboard();
+        showView('viewAdmin');
+      } else {
+        renderCatalog('Semua');
+        showView('viewCatalog');
+      }
+      showToast("Berhasil masuk dalam Mode Demo.");
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const savedUrl = localStorage.getItem('ris_gas_url');
+      if (savedUrl) {
+        const inputEl = document.getElementById('inputGasUrl');
+        if (inputEl) inputEl.value = savedUrl;
+      }
+
+      const saved = localStorage.getItem('ris_lms_user_v2');
+      if (saved) {
+        currentUser = JSON.parse(saved);
+        initUserSession();
+      }
+    });
+
+    async function handleLoginSubmit(e) {
+      e.preventDefault();
+      isDemoMode = false;
+      const username = document.getElementById('loginUsername').value;
+      const password = document.getElementById('loginPassword').value;
+      const errEl = document.getElementById('loginError');
+      errEl.classList.add('hidden');
+
+      setLoading(true, "Memverifikasi akun...");
+      try {
+        const res = await callAPI({ action: 'login', username, password });
+        if (res.status === 'success') {
+          currentUser = res.user;
+          localStorage.setItem('ris_lms_user_v2', JSON.stringify(currentUser));
+          await initUserSession();
+        } else {
+          errEl.textContent = res.message;
+          errEl.classList.remove('hidden');
+        }
+      } catch (err) {
+        if (err.message === "URL_NOT_SET") {
+          errEl.textContent = "URL Server Apps Script belum diatur. Klik 'Pengaturan URL Server' di bawah atau gunakan tombol Mode Demo.";
+        } else {
+          errEl.textContent = "Gagal terhubung ke server: " + err.message;
+        }
+        errEl.classList.remove('hidden');
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    function logout() {
+      localStorage.removeItem('ris_lms_user_v2');
+      currentUser = null;
+      isDemoMode = false;
+      document.getElementById('navUserArea').classList.add('hidden');
+      showView('viewLogin');
+    }
+
+    async function initUserSession() {
+      document.getElementById('navUserArea').classList.remove('hidden');
+      document.getElementById('navUserName').textContent = currentUser.nama;
+      setLoading(true, "Memuat kurikulum Ruang Ilmu Syariah...");
+
+      try {
+        appData = await callAPI({
+          action: 'getAllData',
+          username: currentUser.username,
+          role: currentUser.role
+        });
+
+        if (currentUser.role === 'admin') {
+          renderAdminDashboard();
+          showView('viewAdmin');
+        } else {
+          renderCatalog('Semua');
+          showView('viewCatalog');
+        }
+      } catch (err) {
+        showToast("Gagal memuat data dari server.");
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    // KATALOG PROGRAM
+    function filterPrograms(category) {
+      document.querySelectorAll('.cat-btn').forEach(btn => {
+        if (btn.textContent.trim() === category) {
+          btn.className = "cat-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 text-slate-950";
+        } else {
+          btn.className = "cat-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700";
+        }
+      });
+      renderCatalog(category);
+    }
+
+    function renderCatalog(categoryFilter) {
+      document.getElementById('catalogUserName').textContent = currentUser.nama;
+      const grid = document.getElementById('programGrid');
+      grid.innerHTML = '';
+
+      const list = categoryFilter === 'Semua'
+        ? appData.programs
+        : appData.programs.filter(p => p.kategori === categoryFilter);
+
+      if (list.length === 0) {
+        grid.innerHTML = `<p class="text-sm text-slate-400 col-span-2">Belum ada program pada kategori ini.</p>`;
+        return;
+      }
+
+      list.forEach(prog => {
+        const progProgress = appData.progressMap[prog.id] || { progresBab: 1, skorUjianAkhir: null, linkPdf: '' };
+        const totalBab = appData.materi.filter(m => m.idProgram === prog.id).length;
+
+        const card = document.createElement('div');
+        card.className = "bg-[#111e32] border border-slate-800 hover:border-amber-500/40 rounded-2xl p-6 flex flex-col justify-between gap-5 transition shadow-lg";
+        card.innerHTML = `
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-md bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                ${prog.kategori}
+              </span>
+              <span class="text-xs text-slate-400">${totalBab} Pelajaran</span>
+            </div>
+            <h3 class="text-lg font-bold text-white leading-snug">${prog.judul}</h3>
+            <p class="text-xs sm:text-sm text-slate-400 leading-relaxed">${prog.deskripsi}</p>
+          </div>
+          <div class="pt-4 border-t border-slate-800/80 flex items-center justify-between gap-3">
+            <span class="text-xs font-medium ${progProgress.linkPdf ? 'text-emerald-400' : 'text-slate-400'}">
+              ${progProgress.linkPdf ? '🎓 Lulus & Bersertifikat' : `Progres: Bab ${Math.min(progProgress.progresBab, Math.max(totalBab, 1))}`}
+            </span>
+            <button onclick="openProgramBoard('${prog.id}')" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-4 py-2 rounded-xl text-xs transition">
+              Masuk Kelas →
+            </button>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    // PROGRAM BOARD
+    function openProgramBoard(idProgram) {
+      selectedProgram = appData.programs.find(p => p.id === idProgram);
+      if (!selectedProgram) return;
+
+      document.getElementById('boardCategoryBadge').textContent = selectedProgram.kategori;
+      document.getElementById('boardProgramTitle').textContent = selectedProgram.judul;
+      document.getElementById('boardProgramDesc').textContent = selectedProgram.deskripsi;
+
+      const progState = appData.progressMap[idProgram] || { progresBab: 1, skorKuis: {}, skorUjianAkhir: null, predikat: '', nomorSertifikat: '', linkPdf: '' };
+      const certBox = document.getElementById('boardCertAction');
+
+      if (progState.linkPdf) {
+        certBox.innerHTML = `
+          <a href="${progState.linkPdf}" target="_blank" class="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-md transition">
+            🎓 Unduh Sertifikat (${progState.nomorSertifikat})
+          </a>`;
+      } else {
+        certBox.innerHTML = `<span class="text-xs text-slate-400 bg-slate-900/90 px-3 py-1.5 rounded-lg border border-slate-800">Sertifikat: Belum Terbit</span>`;
+      }
+
+      renderBoardLessons(progState);
+      renderBoardForum();
+      loadPersonalNote();
+      renderBoardFinalExam(progState);
+
+      switchBoardTab('materi');
+      showView('viewProgramBoard');
+    }
+
+    function switchBoardTab(tab) {
+      ['Materi', 'Forum', 'Catatan', 'Ujian'].forEach(t => {
+        document.getElementById('boardSub' + t).classList.add('hidden');
+        const btn = document.getElementById('tabBtn' + t);
+        if (t.toLowerCase() === tab) {
+          btn.className = "board-tab px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-amber-500 text-slate-950 transition";
+        } else {
+          btn.className = "board-tab px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800/80 text-slate-300 hover:bg-slate-800 transition";
+        }
+      });
+      document.getElementById('boardSub' + tab.charAt(0).toUpperCase() + tab.slice(1)).classList.remove('hidden');
+    }
+
+    function renderBoardLessons(progState) {
+      const container = document.getElementById('boardSubMateri');
+      container.innerHTML = '';
+      const lessons = appData.materi.filter(m => m.idProgram === selectedProgram.id);
+
+      if (lessons.length === 0) {
+        container.innerHTML = `<p class="text-sm text-slate-400 col-span-2">Materi pelajaran untuk program ini sedang disiapkan oleh pengajar.</p>`;
+        return;
+      }
+
+      lessons.forEach(item => {
+        const unlocked = item.bab <= progState.progresBab;
+        const skor = progState.skorKuis[item.bab];
+        const card = document.createElement('div');
+        card.className = `p-5 rounded-2xl border flex flex-col justify-between gap-4 transition ${
+          unlocked ? 'bg-[#111e32] border-slate-800' : 'bg-[#0d1626] border-slate-800/60 opacity-60'
+        }`;
+
+        card.innerHTML = `
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-bold px-2.5 py-0.5 rounded-md ${unlocked ? 'bg-amber-500/15 text-amber-300' : 'bg-slate-800 text-slate-500'}">
+                Pelajaran ${item.bab}
+              </span>
+              <div class="flex items-center gap-2 text-[11px] text-slate-400">
+                ${item.youtubeUrl ? '<span>🎬 Video</span>' : ''}
+                ${item.audioUrl ? '<span>🎧 Audio</span>' : ''}
+                ${skor !== undefined ? `<span class="text-emerald-400 font-bold">Nilai: ${skor}</span>` : ''}
+              </div>
+            </div>
+            <h4 class="font-bold text-white text-base arabic-title">${item.judul}</h4>
+          </div>
+          <div>
+            ${unlocked
+              ? `<button onclick="openLesson(${item.bab})" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-amber-300 font-bold text-xs transition">Buka Materi Belajar →</button>`
+              : `<button disabled class="w-full py-2.5 rounded-xl bg-slate-900 text-slate-600 font-semibold text-xs cursor-not-allowed">🔒 Selesaikan Pelajaran Sebelumnya</button>`
+            }
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    function renderBoardForum() {
+      const listEl = document.getElementById('forumListContainer');
+      listEl.innerHTML = '';
+      const qList = (appData.forum || []).filter(f => f.idProgram === selectedProgram.id);
+
+      if (qList.length === 0) {
+        listEl.innerHTML = `<p class="text-xs text-slate-400">Belum ada pertanyaan ilmiah pada program ini. Jadilah yang pertama bertanya!</p>`;
+        return;
+      }
+
+      qList.forEach(item => {
+        listEl.innerHTML += `
+          <div class="bg-[#111e32] p-5 rounded-2xl border border-slate-800 space-y-3">
+            <div class="flex items-center justify-between text-xs text-slate-400">
+              <span class="font-semibold text-amber-300">${item.babJudul}</span>
+              <span>${item.waktu}</span>
+            </div>
+            <p class="text-sm font-semibold text-white">${item.pertanyaan}</p>
+            <p class="text-[11px] text-slate-400">Penanya: ${item.penanya}</p>
+            ${item.jawaban ? `
+              <div class="bg-[#0b1320] p-4 rounded-xl border-l-4 border-emerald-500 space-y-1">
+                <p class="text-xs font-bold text-emerald-400">Jawaban Pengajar (${item.penjawab}):</p>
+                <p class="text-xs sm:text-sm text-slate-200 leading-relaxed">${item.jawaban}</p>
+              </div>
+            ` : `<span class="inline-block text-[11px] bg-slate-800 text-slate-400 px-2.5 py-1 rounded-md">Menunggu jawaban pengajar</span>`}
+          </div>
+        `;
+      });
+    }
+
+    async function submitForumQuestion(e) {
+      e.preventDefault();
+      setLoading(true, "Mengirim pertanyaan...");
+      await callAPI({
+        action: 'askQuestion',
+        idProgram: selectedProgram.id,
+        babJudul: document.getElementById('forumBabInput').value,
+        penanya: currentUser.nama,
+        pertanyaan: document.getElementById('forumQuestionInput').value
+      });
+      appData = await callAPI({ action: 'getAllData', username: currentUser.username, role: currentUser.role });
+      setLoading(false);
+      e.target.reset();
+      renderBoardForum();
+      showToast("Pertanyaan ilmiah Anda berhasil dikirim.");
+    }
+
+    function loadPersonalNote() {
+      const key = `ris_note_${currentUser.username}_${selectedProgram.id}`;
+      document.getElementById('personalNoteArea').value = localStorage.getItem(key) || '';
+    }
+
+    function savePersonalNote() {
+      const key = `ris_note_${currentUser.username}_${selectedProgram.id}`;
+      localStorage.setItem(key, document.getElementById('personalNoteArea').value);
+      showToast("Catatan pribadi tersimpan di perangkat Anda.");
+    }
+
+    function renderBoardFinalExam(progState) {
+      const totalBab = appData.materi.filter(m => m.idProgram === selectedProgram.id).length;
+      const statusText = document.getElementById('finalExamStatusText');
+      const btnWrapper = document.getElementById('finalExamButtonWrapper');
+
+      if (totalBab > 0 && progState.progresBab > totalBab) {
+        statusText.innerHTML = `Alhamdulillah, Anda telah menyelesaikan seluruh pelajaran. Syarat kelulusan Ujian Akhir: nilai minimal <strong>${appData.config.kkmUjian}</strong>. ${progState.skorUjianAkhir !== null ? `<br/>Nilai terakhir Anda: <strong class="text-amber-400">${progState.skorUjianAkhir} (${progState.predikat})</strong>` : ''}`;
+        btnWrapper.innerHTML = `<button onclick="openExam('UJIAN', 0)" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-6 py-2.5 rounded-xl text-sm shadow-md transition">Mulai Ujian Akhir Sekarang →</button>`;
+      } else {
+        statusText.textContent = `Ujian Akhir masih terkunci. Silakan selesaikan seluruh pelajaran dan kuis pada program ini terlebih dahulu (${Math.min(progState.progresBab - 1, totalBab)} dari ${totalBab} pelajaran selesai).`;
+        btnWrapper.innerHTML = `<button disabled class="bg-slate-800 text-slate-500 font-bold px-6 py-2.5 rounded-xl text-sm cursor-not-allowed">🔒 Ujian Akhir Terkunci</button>`;
+      }
+    }
+
+    // RUANG BELAJAR MATERI
+    function extractYoutubeEmbed(url) {
+      if (!url) return '';
+      const regExp = /(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/;
+      const match = url.match(regExp);
+      return match ? `https://www.youtube.com/embed/${match[1]}` : '';
+    }
+
+    function openLesson(bab) {
+      const materi = appData.materi.find(m => m.idProgram === selectedProgram.id && m.bab === bab);
+      if (!materi) return;
+
+      document.getElementById('lessonBabBadge').textContent = `${selectedProgram.judul} — Pelajaran ${materi.bab}`;
+      document.getElementById('lessonTitle').textContent = materi.judul;
+      
+      // Format otomatis baris berbahasa Arab di dalam uraian materi agar rata kanan & berharakat jelas
+      const formattedHtml = formatBilingualContent(materi.terjemahan);
+      document.getElementById('lessonTranslation').innerHTML = formattedHtml;
+
+      const arabWrap = document.getElementById('lessonArabicWrapper');
+      if (materi.teksArab && materi.teksArab.trim() !== '') {
+        document.getElementById('lessonArabicText').textContent = materi.teksArab;
+        arabWrap.classList.remove('hidden');
+      } else {
+        arabWrap.classList.add('hidden');
+      }
+
+      const embedUrl = extractYoutubeEmbed(materi.youtubeUrl);
+      const vidWrap = document.getElementById('lessonVideoWrapper');
+      const frame = document.getElementById('lessonYoutubeFrame');
+      if (embedUrl) {
+        frame.src = embedUrl;
+        vidWrap.classList.remove('hidden');
+      } else {
+        frame.src = '';
+        vidWrap.classList.add('hidden');
+      }
+
+      const audWrap = document.getElementById('lessonAudioWrapper');
+      const audPlayer = document.getElementById('lessonAudioPlayer');
+      if (materi.audioUrl && materi.audioUrl.trim() !== '') {
+        audPlayer.src = materi.audioUrl;
+        audWrap.classList.remove('hidden');
+      } else {
+        audPlayer.pause();
+        audPlayer.src = '';
+        audWrap.classList.add('hidden');
+      }
+
+      document.getElementById('btnGoToQuiz').onclick = () => openExam('KUIS', bab);
+      showView('viewLesson');
+    }
+
+    function formatBilingualContent(rawText) {
+      if (!rawText) return '';
+      const lines = rawText.split(/\r?\n/);
+      const arabicRegex = /[\u0600-\u06FF]/;
+      return lines.map(line => {
+        const trimmed = line.trim();
+        if (!trimmed) return '';
+        // Jika baris dominan huruf Arab, tampilkan dengan blok RTL font Amiri
+        const arabicChars = (trimmed.match(/[\u0600-\u06FF]/g) || []).length;
+        if (arabicRegex.test(trimmed) && arabicChars > trimmed.length * 0.45) {
+          return `<div class="doc-arabic-block">${trimmed}</div>`;
+        }
+        return `<p>${trimmed}</p>`;
+      }).join('');
+    }
+
+    // Fungsi pengacak array (Fisher-Yates Shuffle) untuk mengacak urutan soal & opsi pilihan ganda
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    // KUIS & UJIAN AKHIR (SOAL & PILIHAN GANDA DIACAK OTOMATIS)
+    function openExam(tipe, bab) {
+      const soalFiltered = appData.soal.filter(s => s.idProgram === selectedProgram.id && s.tipe === tipe && (tipe === 'UJIAN' || s.bab === bab));
+      if (soalFiltered.length === 0) {
+        showToast("Belum ada soal yang diinput oleh Admin untuk evaluasi ini.");
+        return;
+      }
+
+      // Acak urutan soal dan acak urutan pilihan ganda (A-E) untuk setiap soal
+      const randomizedQuestions = shuffleArray(soalFiltered).map(s => {
+        const rawOptions = [
+          { key: 'A', text: s.opsi.A },
+          { key: 'B', text: s.opsi.B },
+          { key: 'C', text: s.opsi.C },
+          { key: 'D', text: s.opsi.D }
+        ];
+        if (s.opsi.E && s.opsi.E.trim() !== '') {
+          rawOptions.push({ key: 'E', text: s.opsi.E });
+        }
+        const shuffledOptions = shuffleArray(rawOptions);
+        const labels = ['A', 'B', 'C', 'D', 'E'];
+        let newCorrectLabel = 'A';
+        const mappedOptions = shuffledOptions.map((opt, i) => {
+          if (opt.key === s.jawaban.trim().toUpperCase()) {
+            newCorrectLabel = labels[i];
+          }
+          return { label: labels[i], text: opt.text };
+        });
+
+        return {
+          pertanyaan: s.pertanyaan,
+          options: mappedOptions,
+          correctAnswer: newCorrectLabel
+        };
+      });
+
+      activeExam = { tipe, bab, soalList: randomizedQuestions };
+      document.getElementById('quizResultBox').classList.add('hidden');
+      document.getElementById('quizForm').classList.remove('hidden');
+
+      if (tipe === 'KUIS') {
+        document.getElementById('quizHeaderTitle').textContent = `Kuis Pelajaran ${bab}`;
+        document.getElementById('quizHeaderSub').textContent = `Urutan soal dan pilihan ganda telah diacak sistem. Syarat lulus: nilai minimal ${appData.config.kkmKuis}.`;
+      } else {
+        document.getElementById('quizHeaderTitle').textContent = `Ujian Akhir — ${selectedProgram.judul}`;
+        document.getElementById('quizHeaderSub').textContent = `Terdiri atas ${randomizedQuestions.length} soal (diacak otomatis). Syarat kelulusan & sertifikat: nilai minimal ${appData.config.kkmUjian}.`;
+      }
+
+      const container = document.getElementById('quizQuestionsContainer');
+      container.innerHTML = '';
+
+      randomizedQuestions.forEach((s, idx) => {
+        const qDiv = document.createElement('div');
+        qDiv.className = "p-4 sm:p-5 rounded-xl bg-[#0b1320] border border-slate-800 space-y-3";
+        qDiv.innerHTML = `
+          <p class="font-semibold text-sm text-white leading-relaxed">${idx + 1}. ${s.pertanyaan}</p>
+          <div class="space-y-2 text-sm text-slate-300">
+            ${s.options.map(opt => `
+              <label class="flex items-center gap-3 p-2.5 rounded-lg bg-[#111e32] hover:bg-slate-800 border border-slate-800/80 cursor-pointer transition">
+                <input type="radio" name="q_${idx}" value="${opt.label}" required class="accent-amber-500" />
+                <span><strong class="text-amber-400">${opt.label}.</strong> <span class="${/[\u0600-\u06FF]/.test(opt.text) ? 'arabic-title text-lg' : ''}">${opt.text}</span></span>
+              </label>
+            `).join('')}
+          </div>
+        `;
+        container.appendChild(qDiv);
+      });
+
+      showView('viewQuiz');
+    }
+
+    async function submitQuizAnswers(e) {
+      e.preventDefault();
+      let benar = 0;
+      activeExam.soalList.forEach((s, idx) => {
+        const chosen = document.querySelector(`input[name="q_${idx}"]:checked`).value;
+        if (chosen === s.correctAnswer) benar++;
+      });
+
+      const skor = Math.round((benar / activeExam.soalList.length) * 100);
+      setLoading(true, activeExam.tipe === 'UJIAN' ? "Menghitung nilai & menerbitkan sertifikat..." : "Menyimpan nilai kuis...");
+
+      const action = activeExam.tipe === 'UJIAN' ? 'submitFinalExam' : 'submitQuiz';
+      const res = await callAPI({
+        action,
+        username: currentUser.username,
+        nama: currentUser.nama,
+        idProgram: selectedProgram.id,
+        namaProgram: selectedProgram.judul,
+        jumlahSoal: activeExam.soalList.length,
+        bab: activeExam.bab,
+        skor
+      });
+
+      appData = await callAPI({ action: 'getAllData', username: currentUser.username, role: currentUser.role });
+      setLoading(false);
+
+      document.getElementById('quizForm').classList.add('hidden');
+      const resBox = document.getElementById('quizResultBox');
+      resBox.classList.remove('hidden');
+
+      if (res.lulus) {
+        resBox.className = "p-6 rounded-2xl border border-emerald-500/40 bg-emerald-950/40 space-y-3";
+        resBox.innerHTML = `
+          <h3 class="text-lg font-bold text-emerald-400">Baarakallaahu Fiih, Anda Lulus!</h3>
+          <p class="text-sm text-slate-200">Nilai Akhir: <strong>${skor}</strong> ${res.predikat ? `— Predikat: <strong class="text-amber-400">${res.predikat}</strong>` : ''}</p>
+          ${res.linkPdf ? `
+            <div class="pt-2 space-y-2">
+              <p class="text-xs text-slate-300">Nomor Sertifikat: <strong class="text-amber-300">${res.nomorSertifikat}</strong></p>
+              <a href="${res.linkPdf}" target="_blank" class="inline-block bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-5 py-2.5 rounded-xl text-sm shadow-md transition">
+                🎓 Unduh Sertifikat PDF Sekarang
+              </a>
+            </div>
+          ` : `
+            <button onclick="openProgramBoard('${selectedProgram.id}')" class="bg-amber-500 text-slate-950 font-bold px-5 py-2 rounded-xl text-sm">
+              Lanjut ke Pelajaran Berikutnya →
+            </button>
+          `}
+        `;
+      } else {
+        resBox.className = "p-6 rounded-2xl border border-rose-500/40 bg-rose-950/40 space-y-3";
+        resBox.innerHTML = `
+          <h3 class="text-lg font-bold text-rose-400">Belum Mencapai Batas Kelulusan</h3>
+          <p class="text-sm text-slate-200">Anda memperoleh nilai <strong>${skor}</strong>. Silakan muraja'ah kembali materi dan ulangi evaluasi ini.</p>
+          <button onclick="openExam('${activeExam.tipe}', ${activeExam.bab})" class="bg-rose-600 text-white font-bold px-5 py-2 rounded-xl text-sm">
+            Ulangi Evaluasi
+          </button>
+        `;
+      }
+    }
+
+    // DASHBOARD ADMIN
+    function switchAdminTab(tab) {
+      ['Program', 'Materi', 'Soal', 'Peserta', 'Forum', 'Rekap'].forEach(t => {
+        document.getElementById('adminTab' + t).classList.add('hidden');
+      });
+      document.querySelectorAll('.admin-tab').forEach(btn => {
+        btn.className = "admin-tab px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 text-slate-300";
+      });
+      event.target.className = "admin-tab px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-amber-500 text-slate-950";
+      document.getElementById('adminTab' + tab.charAt(0).toUpperCase() + tab.slice(1)).classList.remove('hidden');
+    }
+
+    function renderAdminDashboard() {
+      document.querySelectorAll('.prog-select').forEach(sel => {
+        sel.innerHTML = appData.programs.map(p => `<option value="${p.id}">[${p.kategori}] ${p.judul}</option>`).join('');
+      });
+
+      const forumAdminEl = document.getElementById('adminForumList');
+      forumAdminEl.innerHTML = '';
+      (appData.forum || []).forEach(q => {
+        forumAdminEl.innerHTML += `
+          <div class="bg-[#0b1320] p-4 rounded-xl border border-slate-800 space-y-2.5">
+            <div class="flex justify-between text-xs text-slate-400">
+              <span class="text-amber-400 font-semibold">${q.penanya} — ${q.babJudul}</span>
+              <span>${q.waktu}</span>
+            </div>
+            <p class="text-sm text-white font-medium">${q.pertanyaan}</p>
+            ${q.jawaban ? `<p class="text-xs text-emerald-400">Sudah dijawab: ${q.jawaban}</p>` : `
+              <div class="flex gap-2">
+                <input type="text" id="ans_${q.id}" placeholder="Tulis jawaban ilmiah..." class="flex-1 px-3 py-1.5 rounded-lg bg-[#111e32] border border-slate-700 text-xs text-white" />
+                <button onclick="adminReplyForum('${q.id}')" class="bg-amber-500 text-slate-950 font-bold px-4 py-1.5 rounded-lg text-xs">Jawab</button>
+              </div>
+            `}
+          </div>
+        `;
+      });
+
+      const tbody = document.getElementById('adminRekapTableBody');
+      tbody.innerHTML = '';
+      (appData.rekapAdmin || []).forEach(r => {
+        const progName = (appData.programs.find(p => p.id === r.idProgram) || {}).judul || r.idProgram;
+        tbody.innerHTML += `
+          <tr class="border-b border-slate-800">
+            <td class="p-3 font-medium text-white">${r.nama}</td>
+            <td class="p-3 text-slate-300">${progName}</td>
+            <td class="p-3 font-semibold text-amber-400">${r.skorUjian !== '' ? `${r.skorUjian} (${r.predikat})` : '-'}</td>
+            <td class="p-3 text-xs text-slate-300">${r.nomorSertifikat || '-'}</td>
+            <td class="p-3">${r.linkPdf ? `<a href="${r.linkPdf}" target="_blank" class="text-emerald-400 underline font-semibold text-xs">Unduh PDF</a>` : '-'}</td>
+          </tr>
+        `;
+      });
+    }
+
+    async function adminReplyForum(id) {
+      const jawaban = document.getElementById('ans_' + id).value;
+      if (!jawaban) return;
+      setLoading(true, "Menyimpan jawaban...");
+      await callAPI({ action: 'answerQuestion', id, penjawab: currentUser.nama, jawaban });
+      appData = await callAPI({ action: 'getAllData', username: currentUser.username, role: currentUser.role });
+      setLoading(false);
+      renderAdminDashboard();
+      showToast("Jawaban berhasil dikirim ke peserta.");
+    }
+
+    async function adminSubmitProgram(e) {
+      e.preventDefault();
+      setLoading(true, "Menyimpan program baru...");
+      try {
+        await callAPI({
+          action: 'adminSaveProgram',
+          kategori: document.getElementById('admProgKategori').value,
+          judul: document.getElementById('admProgJudul').value,
+          deskripsi: document.getElementById('admProgDesk').value
+        });
+        appData = await callAPI({ action: 'getAllData', username: currentUser.username, role: currentUser.role });
+        e.target.reset();
+        renderAdminDashboard();
+        showToast("Program baru berhasil ditambahkan.");
+      } catch (err) {
+        showToast(err.message === "URL_NOT_SET" ? "URL Server belum diatur. Silakan isi di halaman Login." : "Gagal menyimpan program.");
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    function fileToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.readAsDataURL(file);
+        reader.onload = () => resolve(reader.result.split(',')[1]);
+        reader.onerror = error => reject(error);
+      });
+    }
+
+    // Ekstrak otomatis file Word (.docx) yang diunggah Admin
+    async function handleDocxUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      setLoading(true, "Membaca & mengekstrak dokumen Word (.docx)...");
+      try {
+        const arrayBuffer = await file.arrayBuffer();
+        const result = await mammoth.extractRawText({ arrayBuffer });
+        const text = result.value.trim();
+        const lines = text.split(/\r?\n/).filter(l => l.trim() !== '');
+        
+        // Baris pertama otomatis dijadikan Judul Pelajaran jika masih kosong
+        if (lines.length > 0 && !document.getElementById('admJudul').value) {
+          document.getElementById('admJudul').value = lines[0].trim();
+        }
+        document.getElementById('admTerjemah').value = text;
+        showToast("Dokumen Word berhasil diekstrak! Silakan periksa lalu klik Simpan.");
+      } catch (err) {
+        showToast("Gagal membaca file .docx. Pastikan format file valid.");
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    // Baca file CSV/TSV soal jika Admin memilih upload file
+    function handleCsvSoalUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        document.getElementById('admBulkText').value = ev.target.result;
+        showToast("File soal berhasil dimuat ke kotak import.");
+      };
+      reader.readAsText(file);
+    }
+
+    // Parse & kirim import massal soal sesuai format tabel Excel/Sheets Anda
+    async function adminSubmitBulkSoal(e) {
+      e.preventDefault();
+      const raw = document.getElementById('admBulkText').value.trim();
+      if (!raw) return;
+
+      const lines = raw.split(/\r?\n/).filter(l => l.trim() !== '');
+      const parsedSoal = [];
+
+      lines.forEach(line => {
+        // Pisahkan berdasarkan Tab (copy-paste Excel/Sheets) atau titik koma/koma
+        const cols = line.includes('\t') ? line.split('\t') : line.split(';');
+        if (cols.length >= 8) {
+          // Lewati baris header jika kolom pertama bertuliskan "No"
+          if (cols[0].trim().toLowerCase() === 'no') return;
+
+          // Format kolom: [0]No | [1]Tipe | [2]Pertanyaan | [3]A | [4]B | [5]C | [6]D | [7]E (opsional) | [8]Jawaban
+          const hasOptionE = cols.length >= 9;
+          parsedSoal.push({
+            pertanyaan: cols[2].trim(),
+            opsiA: cols[3].trim(),
+            opsiB: cols[4].trim(),
+            opsiC: cols[5].trim(),
+            opsiD: cols[6].trim(),
+            opsiE: hasOptionE ? cols[7].trim() : '',
+            jawaban: (hasOptionE ? cols[8] : cols[7]).trim().toUpperCase()
+          });
+        }
+      });
+
+      if (parsedSoal.length === 0) {
+        showToast("Format soal tidak terbaca. Pastikan Anda menyalin seluruh kolom dari Excel/Sheets.");
+        return;
+      }
+
+      setLoading(true, `Mengunggah ${parsedSoal.length} soal ke server...`);
+      try {
+        await callAPI({
+          action: 'adminSaveSoalBulk',
+          idProgram: document.getElementById('admBulkProgram').value,
+          tipe: document.getElementById('admBulkTipe').value,
+          bab: document.getElementById('admBulkBab').value,
+          soalList: parsedSoal
+        });
+        appData = await callAPI({ action: 'getAllData', username: currentUser.username, role: currentUser.role });
+        e.target.reset();
+        showToast(`Alhamdulillah, ${parsedSoal.length} soal berhasil diimport & siap diacak otomatis!`);
+      } catch (err) {
+        showToast(err.message === "URL_NOT_SET" ? "URL Server belum diatur." : "Gagal mengimport soal.");
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    async function adminSubmitMateri(e) {
+      e.preventDefault();
+      let uploadedAudioUrl = '';
+      const audioFile = document.getElementById('admAudioFile').files[0];
+
+      try {
+        if (audioFile) {
+          setLoading(true, "Mengunggah file audio MP3 ke server...");
+          const base64Data = await fileToBase64(audioFile);
+          const uploadRes = await callAPI({
+            action: 'uploadAudio',
+            fileName: audioFile.name,
+            mimeType: audioFile.type,
+            base64Data
+          });
+          if (uploadRes.status === 'success') {
+            uploadedAudioUrl = uploadRes.audioUrl;
+          }
+        }
+
+        setLoading(true, "Menyimpan materi pelajaran...");
+        await callAPI({
+          action: 'adminSaveMateri',
+          idProgram: document.getElementById('admMatProgram').value,
+          bab: document.getElementById('admBab').value,
+          judul: document.getElementById('admJudul').value,
+          youtubeUrl: document.getElementById('admYoutube').value,
+          audioUrl: uploadedAudioUrl,
+          teksArab: document.getElementById('admArab').value,
+          terjemahan: document.getElementById('admTerjemah').value
+        });
+        appData = await callAPI({ action: 'getAllData', username: currentUser.username, role: currentUser.role });
+        e.target.reset();
+        showToast("Materi pelajaran berhasil dipublikasikan!");
+      } catch (err) {
+        showToast(err.message === "URL_NOT_SET" ? "URL Server belum diatur." : "Gagal menyimpan materi.");
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    async function adminSubmitSoal(e) {
+      e.preventDefault();
+      setLoading(true, "Menyimpan soal...");
+      try {
+        await callAPI({
+          action: 'adminSaveSoal',
+          idProgram: document.getElementById('admSoalProgram').value,
+          tipe: document.getElementById('admSoalTipe').value,
+          bab: document.getElementById('admSoalBab').value,
+          pertanyaan: document.getElementById('admPertanyaan').value,
+          opsiA: document.getElementById('admOpsiA').value,
+          opsiB: document.getElementById('admOpsiB').value,
+          opsiC: document.getElementById('admOpsiC').value,
+          opsiD: document.getElementById('admOpsiD').value,
+          jawaban: document.getElementById('admJawaban').value
+        });
+        appData = await callAPI({ action: 'getAllData', username: currentUser.username, role: currentUser.role });
+        e.target.reset();
+        showToast("Soal evaluasi berhasil ditambahkan.");
+      } catch (err) {
+        showToast(err.message === "URL_NOT_SET" ? "URL Server belum diatur." : "Gagal menyimpan soal.");
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    async function adminSubmitUser(e) {
+      e.preventDefault();
+      setLoading(true, "Mendaftarkan akun baru...");
+      try {
+        await callAPI({
+          action: 'adminSaveUser',
+          nama: document.getElementById('admUserNama').value,
+          username: document.getElementById('admUserUsername').value,
+          password: document.getElementById('admUserPass').value,
+          role: document.getElementById('admUserRole').value
+        });
+        e.target.reset();
+        showToast("Akun baru berhasil dibuat.");
+      } catch (err) {
+        showToast(err.message === "URL_NOT_SET" ? "URL Server belum diatur." : "Gagal mendaftarkan akun.");
+      } finally {
+        setLoading(false);
+      }
+    }
+  </script>
+</body>
+</html>
